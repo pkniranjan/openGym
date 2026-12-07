@@ -8,6 +8,7 @@ import { EXDB, BODYPARTS, allExercises, byCategories, byEquipment, togglePick, w
 import { MUSCLE_NAME } from '../lib/muscles.js'
 import { activeProfile, exAvailable, gymModeInfo } from '../lib/equipment.js'
 import CatalogModeBar from '../components/CatalogModeBar.jsx'
+import { FavToggle } from '../components/FavToggle.jsx'
 import { NotHereButton } from '../components/MachinePicker.jsx'
 import { bestWeightFor } from '../lib/history.js'
 import { fmtNum, exCount, exerciseNameText } from '../lib/format.js'
@@ -38,6 +39,7 @@ export default function Library() {
   // Several picks each (Discord): cables or dumbbells, strength or stretching.
   const [eq, setEq] = useState([])
   const [cat, setCat] = useState([])
+  const [favOnly, setFavOnly] = useState(false)
   const [showAll, setShowAll] = useState(false)   // ignore the active equipment profile for this session
   const [shown, setShown] = useState(40)
   const bpStrip = useRef(null)
@@ -50,10 +52,13 @@ export default function Library() {
   // Your own exercises, counted the way the list below shows them (allExercises puts every
   // custom entry in front of the catalogue; deleting one removes it from customEx outright).
   const ownCount = (S.customEx || []).filter(c => c && c.id).length
+  const allEx = allExercises(S)
+  const favCount = allEx.filter(e => (!profile || showAll || exAvailable(S, e)) && isFav(S, e.id)).length
   // The search words of every exercise, built while the phone is idle before the first letter.
   useEffect(() => { warmSearch(allExercises(useStore.getState().S)) }, [])
   // By name, and by the machine brand you gave it at a gym (#1082, lib/brand-search.js).
-  const inPart = searchWithBrands(allExercises(S).filter(e => !bp || e.bp === bp), S, q)
+  const scoped = favOnly ? allEx.filter(e => isFav(S, e.id)) : allEx
+  const inPart = searchWithBrands(scoped.filter(e => !bp || e.bp === bp), S, q)
   // Kind of exercise (strength, stretching, cardio...), the same fallback as equipment below: a
   // choice the search or body part has narrowed away is ignored for now, never a dead end.
   const { on: catOn, list: base } = byCategories(inPart, cat)
@@ -80,13 +85,13 @@ export default function Library() {
     onChange={(c, e) => { setCat(c); setEq(e); setShown(40) }} />)
   // A live count at the end of the search field while a search or filter narrows the list
   // (idea and first version: GitLab !31) — how many are left, before scrolling to find out.
-  const narrowed = !!(q.trim() || bp || eqOn.length || catOn.length)
+  const narrowed = !!(q.trim() || bp || eqOn.length || catOn.length || favOnly)
   // Close but not exact (a typo too many, most of the words, a similar name), under the results
   // once they are all on screen, so a search almost never ends on "No match".
   // Worked out a beat behind the typing (useDeferredValue): the list itself never waits for it.
   const qLate = useDeferredValue(q)
-  const similar = q.trim() && qLate === q && f.length <= shown
-    ? similarExercises(allExercises(S).filter(e => (!bp || e.bp === bp) && (!profile || showAll || exAvailable(S, e))), q, f, f.length ? 12 : 30)
+  const similar = !favOnly && q.trim() && qLate === q && f.length <= shown
+    ? similarExercises(allEx.filter(e => (!bp || e.bp === bp) && (!profile || showAll || exAvailable(S, e))), q, f, f.length ? 12 : 30)
     : []
   const row = e => {
     const best = bestWeightFor(S, e.id)
@@ -96,6 +101,7 @@ export default function Library() {
       <Thumb ex={e} />
       <button type="button" className="grow item-open tap-main" aria-haspopup="dialog" onClick={() => exerciseDetailSheet(e)}><span className={`tt ${exerciseNameClass(e)}`}>{isFav(S, e.id) && <Icon name="starFill" className="fav-star" />}{exerciseNameFor(e)}</span><span className="ss capitalize">{t(MUSCLE_NAME[e.tg] || e.tg || e.bp)} · {t(e.eq)}</span></button>
       {best > 0 && <span className="tag acc">{fmtNum(best)}</span>}
+      <FavToggle ex={e} />
       {/* "Not at my gym" (#923): this machine off the active gym's list, with Undo. */}
       {profile && !showAll && <NotHereButton profile={profile} ex={e} />}
       {/* a quiet trailing button (P7): the accent stays on the one action of the screen */}
@@ -141,6 +147,11 @@ export default function Library() {
       <button type="button" className={'chip nocap ichip lib-fbtn' + (sheetOn ? ' on' : '')} aria-haspopup="dialog" onClick={openFilters}>
         <Icon name="slider" />{t('Filters')}{sheetOn ? <span className="lib-fn">{sheetOn}</span> : null}
       </button>
+      <button type="button" className={'chip nocap ichip lib-fav' + (favOnly ? ' on' : '')} aria-pressed={favOnly}
+        onClick={() => { setFavOnly(v => !v); setShown(40) }}>
+        <Icon name={favOnly ? 'starFill' : 'star'} className={favOnly ? 'fav-star' : ''} />
+        {t('Favourites')}{favCount > 0 ? ` (${favCount})` : ''}
+      </button>
       {catOn.map(x => <button key={'c' + x} type="button" className="chip on ichip" aria-label={t('Clear') + ': ' + t(x)} onClick={() => { setCat(c => c.filter(y => y !== x)); setShown(40) }}>{t(x)}<Icon name="xmark" /></button>)}
       {eqOn.map(x => <button key={'e' + x} type="button" className="chip on ichip" aria-label={t('Clear') + ': ' + t(x)} onClick={() => { setEq(e => e.filter(y => y !== x)); setShown(40) }}>{t(x)}<Icon name="xmark" /></button>)}
       {BODYPARTS.map(b => <button key={b} className={'chip' + (bp === b ? ' on ichip' : '')} aria-pressed={bp === b}
@@ -152,7 +163,7 @@ export default function Library() {
         <div className="grow"><div className="tt">{t('Create your own exercise')}</div><div className="ss">{t('name + body part, and a photo or video if you like')}</div></div><Icon name="plus" className="chev" />
       </div>
       {f.slice(0, shown).map(row)}
-      {f.length === 0 && !similar.length && <div className="empty"><div className="ico"><Icon name="magnifier" /></div>{t('No match')}</div>}
+      {f.length === 0 && !similar.length && <div className="empty"><div className="ico"><Icon name={favOnly && favCount === 0 ? 'star' : 'magnifier'} /></div>{favOnly && favCount === 0 ? t('No favourites yet. Tap the star on an exercise to add one.') : t('No match')}</div>}
       {f.length <= shown && <GymHiddenLine count={gymHidden} profile={profile} onShowAll={() => setShowAll(true)} />}
       {similar.length > 0 && <h4 className="sec similar-label">{f.length ? t('Similar exercises') : t('No exact match. These come close:')}</h4>}
       {similar.map(row)}

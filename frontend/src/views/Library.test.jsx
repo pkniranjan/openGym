@@ -248,3 +248,38 @@ describe('Library filters, several picks', () => {
     expect(clears()).toEqual(['Clear: cable'])
   })
 })
+
+describe('Library inline favourite toggle and Favourites filter', () => {
+  it('toggles S.favEx in one click on .ex-fav without opening detail sheet', async () => {
+    const { exerciseDetailSheet } = await import('../sheets.jsx')
+    exerciseDetailSheet.mockClear()
+    const host = render()
+    const firstRow = [...host.querySelectorAll('.item')].slice(1)[0]
+    const firstName = firstRow.querySelector('.tt').textContent
+    const targetId = EXDB.find(e => e.n === firstName).id
+    act(() => { firstRow.querySelector('.ex-fav').click() })
+    expect(mocks.S.favEx).toEqual([targetId])
+    expect(exerciseDetailSheet).not.toHaveBeenCalled()
+    act(() => { firstRow.querySelector('.ex-fav').click() })
+    expect(mocks.S.favEx).toEqual([])
+    expect(exerciseDetailSheet).not.toHaveBeenCalled()
+  })
+
+  it('filters to favourites only and composes with body part and active gym filters', () => {
+    const chestEx = EXDB.find(e => e.bp === 'chest' && e.eq === 'dumbbell')
+    const backEx = EXDB.find(e => e.bp === 'back' && e.eq === 'dumbbell')
+    const bandEx = EXDB.find(e => e.bp === 'chest' && e.eq === 'band')
+    mocks.S.favEx = [chestEx.id, backEx.id, bandEx.id]
+    mocks.S.equipProfiles = [{ id: 'gym', name: 'AnFit', equipment: ['dumbbell'], accV: 3 }]
+    mocks.S.activeEquipId = 'gym'
+    mocks.S.equipFilterOn = true
+    const host = render()
+    const favChip = [...host.querySelectorAll('.lib-filters .chip')].find(b => b.textContent.startsWith('Favourites'))
+    expect(favChip.textContent).toBe('Favourites (2)')
+    act(() => { favChip.click() })
+    expect(names(host)).toEqual([backEx.n, chestEx.n].sort((a, b) => EXDB.findIndex(e => e.n === a) - EXDB.findIndex(e => e.n === b)))
+    const chestChip = [...host.querySelectorAll('.lib-filters .chip')].find(b => b.textContent === 'chest')
+    act(() => { chestChip.click() })
+    expect(names(host)).toEqual([chestEx.n])
+  })
+})

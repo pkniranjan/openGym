@@ -953,7 +953,11 @@ h4.sec{
 .fav-btn{margin-top:-4px;flex:none}
 /* One long word (a German custom name) wraps instead of pushing the star off the screen. */
 .exdetail-name{min-width:0;overflow-wrap:anywhere}
-.fav-btn.on{color:var(--gold-ink)}
+.fav-btn.on,.ex-fav.on{color:var(--gold-ink)}
+.iconbtn.ex-fav{color:var(--label-3);padding:8px;margin:-8px 0}
+.iconbtn.ex-fav:active{color:var(--label)}
+.iconbtn.ex-fav.on{color:var(--gold-ink)}
+.lib-fav.on .fav-star,.lib-filters .chip.lib-fav.on .fav-star{margin-inline-end:0;color:var(--gold-ink)}
 /* Exercise cards (S.exerciseView 'cards', ExerciseViewToggle): the Library, the picker and the
    muscle explorer as a grid of pictures with the name underneath — two across on a phone, more
    as the page or sheet widens. The id-prefixed selectors outrank the desktop rules further down
@@ -967,7 +971,10 @@ h4.sec{
 /* The badges ride on the picture's top corners and "+ Plan" spans the foot of the card. The
    picker's "+" carries an inline padding/margin that widens its hit area in a row; on a card it
    sits on the picture, so those give way here. */
+.ex-grid .item>.ex-fav{position:absolute;top:14px;inset-inline-start:14px;width:32px;height:32px;margin:0;padding:7px;border-radius:50%;background:var(--surface);color:var(--label-2)}
+.ex-grid .item>.ex-fav.on{color:var(--gold-ink)}
 .ex-grid .item>.tag{position:absolute;top:14px;inset-inline-start:14px}
+.ex-grid .item:has(>.ex-fav)>.tag{top:54px}
 .ex-grid .item:not(.ex-new)>.chev{position:absolute;top:14px;inset-inline-end:14px;width:32px;height:32px;margin:0 !important;padding:7px !important;border-radius:50%;background:var(--surface)}
 .ex-grid .item>.btn{width:100%}
 /* "Create your own exercise" stays a row across the top of the grid */

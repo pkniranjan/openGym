@@ -4,6 +4,7 @@ import { searchWithBrands } from '../lib/brand-search.js'
 import { BODYPARTS, allExercises, byEquipment, togglePick } from '../lib/exercises.js'
 import { activeProfile, exAvailable, gymModeInfo } from '../lib/equipment.js'
 import CatalogModeBar from './CatalogModeBar.jsx'
+import { FavToggle } from './FavToggle.jsx'
 import { bestWeightFor } from '../lib/history.js'
 import { fmtNum, exCount, exerciseNameText } from '../lib/format.js'
 import { MUSCLES, MUSCLE_NAME, musclesOf } from '../lib/muscles.js'
@@ -158,6 +159,7 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, onBuild, pick
           return <div key={e.id} className="item tap-host">
             <Thumb ex={e} />
             <button type="button" className="grow item-open tap-main" onClick={() => choose(e)}><span className={`tt ${exerciseNameClass(e)}`}>{isFav(S, e.id) && <Icon name="starFill" className="fav-star" />}{exerciseNameFor(e)}</span><span className="ss">{t(primary ? 'Primary target' : 'Also trains')} · <span className="capitalize">{t(MUSCLE_NAME[e.tg] || e.tg || e.bp)} · {t(e.eq)}</span></span></button>
+            <FavToggle ex={e} />
             {onPick ? <Icon name={pickIcon} className="chev" /> : <>
               {best > 0 && <span className="tag acc">{fmtNum(best)}</span>}
               <Button size="sm" variant="tinted" icon="plus" aria-label={nameIn(exerciseNameText(e), t('Plan'))} onClick={() => onPlan(e)}>{t('Plan')}</Button>

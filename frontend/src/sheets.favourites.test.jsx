@@ -111,4 +111,27 @@ describe('exercise picker', () => {
     act(() => chip(host).click())
     expect(names(host)).toEqual([EXDB[5].n, EXDB[9].n])
   })
+
+  it('toggles favourite inline with a single click without calling onPick, and composes Favourites with body part', () => {
+    const onPick = vi.fn()
+    const chest = EXDB.find(e => e.bp === 'chest')
+    const back = EXDB.find(e => e.bp === 'back')
+    useStore.setState(s => ({ S: { ...s.S, favEx: [chest.id, back.id] } }))
+    exercisePicker(onPick)
+    const host = renderTop()
+    const favChip = [...host.querySelectorAll('.chips .chip')].find(b => b.textContent.startsWith('Favourites'))
+    act(() => favChip.click())
+    expect(names(host)).toHaveLength(2)
+    const chestChip = [...host.querySelectorAll('.chips .chip')].find(b => b.textContent === 'chest')
+    act(() => chestChip.click())
+    expect(names(host)).toEqual([chest.n])
+    const row = [...host.querySelectorAll('.item')][0]
+    const btn = row.querySelector('.ex-fav')
+    expect(btn.getAttribute('aria-pressed')).toBe('true')
+    act(() => btn.click())
+    expect(onPick).not.toHaveBeenCalled()
+    expect(S().favEx).toEqual([back.id])
+    // Toggling off inside Favourites view removes it from the filtered list immediately
+    expect(names(host)).toEqual([])
+  })
 })
