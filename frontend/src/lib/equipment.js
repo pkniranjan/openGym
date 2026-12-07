@@ -2,6 +2,7 @@ import { t } from './i18n-core.js'
 import { EXDB } from './exercises-data.js'
 import { ownsNoDumbbells } from './dumbbells.js'
 import { machineKindOf, profileMachines, NO_MACHINE } from './machine-kinds.js'
+import { GYM_PRESET_ID } from '../../../api/coach/core/gym-preset.js'
 
 // Pieces of kit the catalogue never names as an exercise's equipment — "dumbbell bench press" is
 // tagged `dumbbell`, yet it needs a bench; "chin-up" is tagged `body weight`, yet it needs a bar.
@@ -104,7 +105,7 @@ export function exAvailable(S, ex) {
   // Your own kit (1.4.5, #323): one of your exercises that needs a sandbag or rings shows only
   // where the gym's profile has it. Without a profile that filters, everything shows, as ever.
   if (p.id && !kitAvailable(p, ex)) return false
-  return eqAvailable(profileEquipment(p), ex, profileMachines(p))
+  return eqAvailable(profileEquipment(p), ex, profileMachines(p), p.excludeIds, p.excludeCategories)
 }
 
 /* ---------- your own kit ---------- */
@@ -163,7 +164,9 @@ export function profileEquipment(p) {
 // machine equipment values decide as they always did; with kinds, they decide every catalogue
 // machine exercise instead, whatever its equipment value, and an "assisted" row that needs no
 // machine at all (a partner, a band) stays like body weight.
-export function eqAvailable(equipment, ex, machines) {
+export function eqAvailable(equipment, ex, machines, excludeIds = null, excludeCategories = null) {
+  if (Array.isArray(excludeIds) && excludeIds.length && ex?.id && excludeIds.includes(ex.id)) return false
+  if (Array.isArray(excludeCategories) && excludeCategories.length && ex?.cat && excludeCategories.includes(ex.cat)) return false
   const have = equipment || []
   const kind = Array.isArray(machines) && machines.length ? machineKindOf(ex) : null
   if (kind) {
@@ -179,4 +182,109 @@ export function eqAvailable(equipment, ex, machines) {
 
 export function newProfile(name) {
   return { id: 'eq' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, equipment: [], accV: ACC_V }
+}
+
+const sameArr = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || [])
+
+/**
+ * Reconciles the server-provided gym preset (e.g. AnFit Gym) into state `S` inside a store update.
+ * Returns true if `S` was modified, false when already in sync.
+ */
+export function applyGymPreset(S, preset) {
+  if (!S || typeof S !== 'object') return false
+  let changed = false
+  const profiles = Array.isArray(S.equipProfiles) ? S.equipProfiles : []
+  if (!preset || typeof preset !== 'object') {
+    const hadPreset = profiles.some(p => p && (p.preset === true || p.id === GYM_PRESET_ID))
+    if (hadPreset) {
+      const rest = profiles.filter(p => p && !p.preset && p.id !== GYM_PRESET_ID)
+      S.equipProfiles = rest
+      if (S.activeEquipId === GYM_PRESET_ID) {
+        S.activeEquipId = rest[0]?.id || null
+        if (!rest.length) S.equipFilterOn = false
+      }
+      changed = true
+    }
+    if ('gymPresetInit' in S) { delete S.gymPresetInit; changed = true }
+    return changed
+  }
+
+  const pid = preset.id || GYM_PRESET_ID
+  const eq = Array.isArray(preset.equipment) ? preset.equipment : []
+  const mk = Array.isArray(preset.machines) ? preset.machines : []
+  const ex = Array.isArray(preset.excludeIds) ? preset.excludeIds : []
+  const ec = Array.isArray(preset.excludeCategories) ? preset.excludeCategories : []
+  const existing = profiles.find(p => p && p.id === pid)
+  if (!existing) {
+    if (!Array.isArray(S.equipProfiles)) S.equipProfiles = []
+    S.equipProfiles.push({
+      id: pid,
+      name: preset.name || 'AnFit Gym',
+      equipment: [...eq],
+      machines: [...mk],
+      ...(ex.length ? { excludeIds: [...ex] } : {}),
+      ...(ec.length ? { excludeCategories: [...ec] } : {}),
+      accV: ACC_V,
+      preset: true,
+    })
+    changed = true
+  } else {
+    if (existing.name !== (preset.name || 'AnFit Gym')) { existing.name = preset.name || 'AnFit Gym'; changed = true }
+    if (!sameArr(existing.equipment, eq)) { existing.equipment = [...eq]; changed = true }
+    if (!sameArr(existing.machines, mk)) { existing.machines = [...mk]; changed = true }
+    if (ex.length ? !sameArr(existing.excludeIds, ex) : 'excludeIds' in existing) {
+      if (ex.length) existing.excludeIds = [...ex]
+      else delete existing.excludeIds
+      changed = true
+    }
+    if (ec.length ? !sameArr(existing.excludeCategories, ec) : 'excludeCategories' in existing) {
+      if (ec.length) existing.excludeCategories = [...ec]
+      else delete existing.excludeCategories
+      changed = true
+    }
+    if (existing.accV !== ACC_V) { existing.accV = ACC_V; changed = true }
+    if (existing.preset !== true) { existing.preset = true; changed = true }
+  }
+
+  // Everyone starts in Global catalog by default (equipFilterOn stays false) unless the admin
+  // locked the instance to AnFit Gym; the preset profile is seeded so switching takes one tap.
+  if (S.gymPresetInit !== pid) {
+    if (!S.activeEquipId) { S.activeEquipId = pid; changed = true }
+    S.gymPresetInit = pid
+    changed = true
+  }
+  if (preset.locked === true) {
+    if (S.activeEquipId !== pid) { S.activeEquipId = pid; changed = true }
+    if (S.equipFilterOn !== true) { S.equipFilterOn = true; changed = true }
+  }
+  return changed
+}
+
+/** Current gym/global catalog mode summary for UI controls. */
+export function gymModeInfo(S, config) {
+  const preset = config?.gym_preset || null
+  const available = !!preset
+  const locked = !!preset?.locked
+  const inGymMode = !!(available && S?.equipFilterOn && S?.activeEquipId === preset.id)
+  return { available, preset, inGymMode, locked }
+}
+
+/** Switches between the instance gym preset ("gym") and the full catalog ("global"). */
+export function switchCatalogMode(S, preset, mode) {
+  if (!S || !preset) return
+  if (mode === 'gym') {
+    applyGymPreset(S, preset)
+    S.activeEquipId = preset.id || GYM_PRESET_ID
+    S.equipFilterOn = true
+    S.gymPresetInit = S.activeEquipId
+  } else if (mode === 'global' && !preset.locked) {
+    S.equipFilterOn = false
+  }
+}
+
+/** Equipment chips available in the active gym preset (including body weight). */
+export function presetEquipmentList(preset) {
+  if (!preset || !Array.isArray(preset.equipment)) return ALL_EQUIPMENT
+  const allow = new Set([...preset.equipment, ALWAYS_AVAILABLE])
+  return ALL_EQUIPMENT.filter(k => allow.has(k))
 }

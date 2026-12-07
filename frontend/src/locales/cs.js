@@ -6029,4 +6029,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Je tvoje. Vyber si ji v aplikaci v telefonu: Nastavení, Vzhled a obrazovka Domů, Ikona aplikace.",
   "Yours. Settings, Look & Home, App icon.": "Je tvoje. Nastavení, Vzhled a obrazovka Domů, Ikona aplikace.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym má mladší sestru. Jídlo, doplňky a tělesná váha, na tvém vlastním serveru jako openGym, bez reklam a bez šmírování. Je v soukromé betě a ty jsi tu brzy.",
+  "Catalog mode": "Catalog mode",
+  "Global catalog": "Global catalog",
+  "Managed by your gym. Plates, dumbbells and bars stay editable.": "Managed by your gym. Plates, dumbbells and bars stay editable.",
+  "Showing {0} equipment only": "Showing {0} equipment only",
+  "{0} exercises in {1}": "{0} exercises in {1}",
 }

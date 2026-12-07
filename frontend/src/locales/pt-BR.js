@@ -4471,6 +4471,11 @@ export const PT_BR_OVERRIDES = {
   "{0} line still needs a look.": "{0} linha ainda precisa de uma olhada.",
   "{0} lines still need a look.": "{0} linhas ainda precisam de uma olhada.",
   "Save workout": "Salvar treino",
+  "Catalog mode": "Modo de catálogo",
+  "Global catalog": "Catálogo global",
+  "Managed by your gym. Plates, dumbbells and bars stay editable.": "Gerenciado pela sua academia. Anilhas, halteres e barras continuam editáveis.",
+  "Showing {0} equipment only": "Mostrando apenas equipamentos de {0}",
+  "{0} exercises in {1}": "{0} exercícios em {1}",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

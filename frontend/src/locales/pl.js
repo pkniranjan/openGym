@@ -6063,4 +6063,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Twoja. Wybierz ją w aplikacji na telefonie: Ustawienia, Wygląd i Start, Ikona aplikacji.",
   "Yours. Settings, Look & Home, App icon.": "Twoja. Ustawienia, Wygląd i Start, Ikona aplikacji.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym ma młodszą siostrę. Jedzenie, suplementy i masa ciała, na twoim własnym serwerze jak openGym, bez reklam i bez podglądania. Jest w prywatnej becie, a ty jesteś wcześnie.",
+  "Catalog mode": "Catalog mode",
+  "Global catalog": "Global catalog",
+  "Managed by your gym. Plates, dumbbells and bars stay editable.": "Managed by your gym. Plates, dumbbells and bars stay editable.",
+  "Showing {0} equipment only": "Showing {0} equipment only",
+  "{0} exercises in {1}": "{0} exercises in {1}",
 }

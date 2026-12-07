@@ -6073,4 +6073,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "È tua. Sceglila nell’app sul telefono: Impostazioni, Aspetto e Home, Icona dell’app.",
   "Yours. Settings, Look & Home, App icon.": "È tua. Impostazioni, Aspetto e Home, Icona dell’app.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym ha una sorellina. Cibo, integratori e peso corporeo, sul tuo server come openGym, senza pubblicità e senza nessuno che legga. È in beta privata, e tu sei tra i primi.",
+  "Catalog mode": "Modalità catalogo",
+  "Global catalog": "Catalogo globale",
+  "Managed by your gym. Plates, dumbbells and bars stay editable.": "Gestito dalla tua palestra. Dischi, manubri e bilancieri restano modificabili.",
+  "Showing {0} equipment only": "Solo attrezzatura di {0}",
+  "{0} exercises in {1}": "{0} esercizi in {1}",
 }

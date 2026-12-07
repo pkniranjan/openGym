@@ -373,6 +373,19 @@ paths:
                     properties:
                       providers: { type: array, items: { type: string }, example: [webhook] }
                       lan: { type: boolean, const: true }
+                  gym_preset:
+                    type: object
+                    description: >-
+                      Present when the instance gym preset (e.g. AnFit Gym) is enabled
+                      for this caller (or open to everyone).
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      equipment: { type: array, items: { type: string } }
+                      machines: { type: array, items: { type: string } }
+                      excludeIds: { type: array, items: { type: string } }
+                      excludeCategories: { type: array, items: { type: string } }
+                      locked: { type: boolean }
               examples:
                 anonymous: { value: { invite_only: true, allow_guest: false } }
                 signedInNoCoach: { value: { invite_only: true, allow_guest: false, coach: null } }
@@ -3846,6 +3859,78 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+
+  /api/admin/user/gym-preset:
+    post:
+      tags: [admin]
+      operationId: adminUserGymPreset
+      summary: 'Admin: enable or disable the instance gym preset for a user'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, enabled]
+              properties:
+                id: { type: string }
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  id: { type: string }
+                  gymPreset: { type: boolean }
+        '400':
+          description: Invalid payload.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No user with that id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/admin/gym-preset:
+    post:
+      tags: [admin]
+      operationId: adminGymPresetPolicy
+      summary: 'Admin: set instance gym preset rollout policy and mode lock'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                policy: { type: string, enum: [assigned, open] }
+                locked: { type: boolean }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  policy: { type: string }
+                  locked: { type: boolean }
+        '400':
+          description: Invalid payload or overridden by env.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api/admin/invites:
     get:

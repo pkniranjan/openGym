@@ -6,7 +6,8 @@ import { useStore } from '../store/useStore.js'
 import { searchWithBrands } from '../lib/brand-search.js'
 import { EXDB, BODYPARTS, allExercises, byCategories, byEquipment, togglePick, warmSearch, similarExercises } from '../lib/exercises.js'
 import { MUSCLE_NAME } from '../lib/muscles.js'
-import { activeProfile, exAvailable } from '../lib/equipment.js'
+import { activeProfile, exAvailable, gymModeInfo } from '../lib/equipment.js'
+import CatalogModeBar from '../components/CatalogModeBar.jsx'
 import { NotHereButton } from '../components/MachinePicker.jsx'
 import { bestWeightFor } from '../lib/history.js'
 import { fmtNum, exCount, exerciseNameText } from '../lib/format.js'
@@ -28,8 +29,10 @@ import { isOn } from '../lib/modules.js'
 export default function Library() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
+  const config = useStore(s => s.config)
   // The server's community library (views/Community.jsx), where it has one.
   const community = useStore(s => libraryOn(s.config, s.user)) && isOn(S, 'community')
+  const gymMode = gymModeInfo(S, config)
   const [q, setQ] = useState('')
   const [bp, setBp] = useState('')
   // Several picks each (Discord): cables or dumbbells, strength or stretching.
@@ -40,6 +43,10 @@ export default function Library() {
   const bpStrip = useRef(null)
   const moreRef = useAutoMore(() => setShown(s => s + 40))
   const profile = activeProfile(S)
+  const libCount = useMemo(
+    () => (profile && !showAll ? EXDB.filter(e => exAvailable(S, e)).length : EXDB.length),
+    [profile, showAll, S.equipFilterOn, S.activeEquipId, S.equipProfiles, S.bench, S.dumbbells]
+  )
   // Your own exercises, counted the way the list below shows them (allExercises puts every
   // custom entry in front of the catalogue; deleting one removes it from customEx outright).
   const ownCount = (S.customEx || []).filter(c => c && c.id).length
@@ -107,15 +114,16 @@ export default function Library() {
         <Button size="sm" variant="tinted" icon="stairs" onClick={laddersSheet} data-ladders>{t('Ladders')}</Button>
       </div>
       <div className="sub lib-count">{ownCount
-        ? tn('{1} animated exercises + 1 of your own', '{1} animated exercises + {0} of your own', ownCount, EXDB.length)
-        : t('{0} exercises with animations', EXDB.length)}</div>
+        ? tn('{1} animated exercises + 1 of your own', '{1} animated exercises + {0} of your own', ownCount, libCount)
+        : (profile && !showAll ? t('{0} exercises in {1}', libCount, profile.name) : t('{0} exercises with animations', libCount))}</div>
     </div>
     <div className="search-row" data-tour="lib-search" style={{ marginBottom: 10 }}><div className={'search' + (narrowed ? ' has-count' : '') + (q ? ' has-clear' : '')}><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
       <input className="input" placeholder={t('Search…')} value={q} onChange={e => { setQ(e.target.value); setShown(40) }} />
       {narrowed && <span className="search-count" role="status" aria-label={exCount(f.length)}>{fmtNum(f.length)}</span>}
       {q && <button className="clear" onClick={() => { setQ(''); setShown(40) }} aria-label={t('Clear')}><Icon name="xmark" /></button>}</div>
       <ExerciseViewToggle /></div>
-    {profile && <div className="small dim row" style={{ margin: '-4px 2px 10px', gap: 6, alignItems: 'center' }}>
+    {gymMode.available && <CatalogModeBar onModeChange={() => { setShowAll(false); setEq([]); setShown(40) }} />}
+    {!gymMode.available && profile && <div className="small dim row" style={{ margin: '-4px 2px 10px', gap: 6, alignItems: 'center' }}>
       <Icon name="kettlebell" style={{ fontSize: 'var(--fs-footnote)' }} />
       {showAll ? t('Showing all equipment') : t('Showing what you have in "{0}"', profile.name)}
       <button className="chip nocap" style={{ marginInlineStart: 'auto', padding: '3px 10px', fontSize: 'var(--fs-caption)' }} onClick={() => setShowAll(v => !v)}>

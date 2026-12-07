@@ -100,6 +100,8 @@ const LABELS = {
   'trainer.code': 'Made a trainer invite code',
   'admin.invite.revoke': 'Revoked an invite code',
   'admin.audit.clear': 'Cleared the activity log',
+  'admin.gym-preset': 'Changed gym preset access',
+  'admin.gym-preset.policy': 'Changed gym preset policy',
   // FIRST_USER_ADMIN=1: the first profile on a fresh instance is made admin as it signs up.
   'admin.first-user': 'Became admin as the first profile',
   'admin.denied': 'Blocked from an admin action',

@@ -4,6 +4,7 @@ import { api, setRemoteAuth } from '../lib/api.js'
 import { localTZ } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { registerCustom, healCustomEx } from '../lib/exercises.js'
+import { applyGymPreset } from '../lib/equipment.js'
 import { syncGymInventory } from '../lib/gym-inventory.js'
 import { DEMO, DEMO_SEEDED } from '../lib/demo.js'
 import { rememberDefaultLang } from '../lib/default-lang.js'
@@ -1809,11 +1810,23 @@ export const useStore = create((set, get) => {
     async refreshConfig() {
       if (configFetch) return configFetch
       configFetch = (async () => {
-        try { const c = await api('/api/config'); rememberDefaultLang(c); set({ config: c }); return c }
+        try {
+          const c = await api('/api/config')
+          rememberDefaultLang(c)
+          set({ config: c })
+          get().reconcileGymPreset(c)
+          return c
+        }
         catch { return null }
         finally { configFetch = null }
       })()
       return configFetch
+    },
+    reconcileGymPreset(cfg = get().config) {
+      if (!cfg || typeof cfg !== 'object' || adoptHold || sandbox) return
+      const probe = clone(get().S)
+      if (!applyGymPreset(probe, cfg.gym_preset || null)) return
+      get().update(s => { applyGymPreset(s, cfg.gym_preset || null) }, !!get().user)
     },
 
     // `adopt` (a sign-in, a pairing — { alwaysAsk } for a device link): adoptProfile follows and
@@ -1972,7 +1985,10 @@ export const useStore = create((set, get) => {
           pushPending = false
           await get().pushState()
         } catch (e) { if (isCurrent(tok)) failed(e) /* keep local; the poll retries */ }
-        finally { if (tok === syncSession) pulling = null }
+        finally {
+          if (tok === syncSession) pulling = null
+          get().reconcileGymPreset()
+        }
       })()
       return pulling
     },
@@ -2064,7 +2080,7 @@ export const useStore = create((set, get) => {
       // stays held, and the next check or "Sync now" runs it again; a bare call has nothing to
       // hold for and lets go.
       adopting = runAdopt(ask, opts, tok)
-        .then(r => { if (isCurrent(tok)) claimSaved(); return r })
+        .then(r => { if (isCurrent(tok)) { claimSaved(); get().reconcileGymPreset() } return r })
         .catch(e => { if (isCurrent(tok) && !adoptOwed()) releaseAdopt(); throw e })
         .finally(() => { if (tok === syncSession) adopting = null })
       return adopting

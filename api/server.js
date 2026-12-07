@@ -63,6 +63,7 @@ import { createLibraryStore } from './library/store.js';
 import { libraryRoutes } from './library/routes.js';
 import { currentConsent } from './consent.js';
 import { oidcConfig } from './oidc/config.js';
+import { ANFIT_GYM_PRESET, sanitizeGymPreset } from './coach/core/gym-preset.js';
 import { createProvider } from './oidc/provider.js';
 import { oidcRoutes } from './oidc/routes.js';
 
@@ -197,6 +198,42 @@ db.creds = db.creds || [];
 db.subs = db.subs || [];
 db.invites = db.invites || [];
 db.deviceLinks = db.deviceLinks || [];   // unused one-time device links, hashed (device-link.js)
+db.gymPreset = db.gymPreset && typeof db.gymPreset === 'object' ? db.gymPreset : { policy: 'assigned', locked: false };
+const ACTIVE_GYM_PRESET = (() => {
+  try {
+    if (process.env.GYM_PRESET_FILE) {
+      const p = sanitizeGymPreset(JSON.parse(fs.readFileSync(process.env.GYM_PRESET_FILE, 'utf8')));
+      if (p) return p;
+    }
+    if (process.env.GYM_PRESET_JSON) {
+      const p = sanitizeGymPreset(JSON.parse(process.env.GYM_PRESET_JSON));
+      if (p) return p;
+    }
+  } catch (e) { console.warn('GYM_PRESET invalid, using default AnFit Gym:', e.message); }
+  return ANFIT_GYM_PRESET;
+})();
+const ENV_GYM_POLICY = (() => {
+  const v = String(process.env.GYM_PRESET_POLICY || '').trim().toLowerCase();
+  return v === 'open' || v === 'assigned' ? v : null;
+})();
+const ENV_GYM_LOCK = (() => {
+  const v = String(process.env.GYM_PRESET_LOCK || '').trim().toLowerCase();
+  if (/^(1|true|yes|on)$/.test(v)) return true;
+  if (/^(0|false|no|off)$/.test(v)) return false;
+  return null;
+})();
+function gymPresetState() {
+  const policy = ENV_GYM_POLICY || (db.gymPreset?.policy === 'open' ? 'open' : 'assigned');
+  const locked = ENV_GYM_LOCK !== null ? ENV_GYM_LOCK : !!db.gymPreset?.locked;
+  return { policy, locked, envPolicy: !!ENV_GYM_POLICY, envLocked: ENV_GYM_LOCK !== null };
+}
+function gymPresetFor(user) {
+  const { policy, locked } = gymPresetState();
+  if (policy === 'open' || (user && user.gymPreset === true)) {
+    return { ...ACTIVE_GYM_PRESET, locked };
+  }
+  return null;
+}
 const isAdmin = user => !!user && (user.admin === true || ADMIN_UIDS.includes(user.id));
 // One owner per instance, any number of admins. Admins run the place day to day (users, invites,
 // the Coach); the owner is the one admin the others cannot act on: only the owner appoints or
@@ -2593,6 +2630,8 @@ const routes = {
     // holds was made for a session: without the key it cannot tell "no Coach here" from "you
     // were not signed in when you asked", and would re-ask on every sign-in on every instance
     // that has no Coach. The key's absence is that answer.
+    const sessionUser = readSession(req);
+    const gymPreset = gymPresetFor(sessionUser);
     json(res, 200, {
       invite_only: INVITE_ONLY, allow_guest: ALLOW_GUEST,
       // Whether this request came with a session GET /api/me would accept (the same check). The
@@ -2600,15 +2639,15 @@ const routes = {
       // /api/me only to be told 401, which browsers print in the console as an error. With a
       // `false` here the app does not ask. /api/me itself answers 401 as it always did: paired
       // phones, older apps and scripts read that status.
-      signed_in: !!readSession(req),
+      signed_in: !!sessionUser,
       // Only when on, so an instance without passwords answers exactly as it did before (#118).
       ...(PASSWORD_LOGIN ? { password_login: true } : {}),
       // Scoped tokens (Settings → API tokens), and whether /mcp is served beside the app: for a
       // signed-in profile only, which is who can make one, so a stranger's answer stays as it was.
       // PUT /api/data takes a gzipped body (readBody, #1489). For a session only, which is who
       // pushes; an older server leaves it out and the app sends the body plain, as it always did.
-      ...(readSession(req) ? { gzip_body: true } : {}),
-      ...(API_TOKENS && readSession(req) ? { api_tokens: true, ...(MCP_ON ? { mcp: true } : {}) } : {}),
+      ...(sessionUser ? { gzip_body: true } : {}),
+      ...(API_TOKENS && sessionUser ? { api_tokens: true, ...(MCP_ON ? { mcp: true } : {}) } : {}),
       // Public like the flags above: the sign-in screen draws its provider button from it.
       ...(oidcApi ? { oidc: { label: OIDC.label, ...(OIDC.only ? { only: true } : {}) } } : {}),
       // Public: the sign-in screen is the first thing that reads it.
@@ -2616,16 +2655,18 @@ const routes = {
       // Public like the two flags above: the caps are not a secret, and the absence of the
       // block is how the app knows this server does not take photos and videos at all.
       ...(MEDIA_ON ? { media: mediaConfig(MEDIA_LIMITS) } : {}),
-      ...(readSession(req) ? { coach: coachConfig.publicConfig() } : {}),
+      ...(sessionUser ? { coach: coachConfig.publicConfig() } : {}),
       // The community library: only to a session and only with LIBRARY=on.
-      ...(LIBRARY.on && readSession(req) ? { shared: publicLibraryConfig(LIBRARY, currentConsent('library')) } : {}),
+      ...(LIBRARY.on && sessionUser ? { shared: publicLibraryConfig(LIBRARY, currentConsent('library')) } : {}),
       // Which integrations this server offers (only to a session, like the Coach block). Absent
       // with INTEGRATIONS unset, which is how the app knows to show the server cards as off.
-      ...(readSession(req) && integrations.publicConfig() ? { integrations: integrations.publicConfig() } : {}),
+      ...(sessionUser && integrations.publicConfig() ? { integrations: integrations.publicConfig() } : {}),
       // Trainers and studios (docs/TRAINERS.md): only to a session and only when on, so the app
       // shows no trace of the feature anywhere else.
       // `roles` decides whether the app shows the trainer dashboard; every route checks again anyway.
-      ...(TRAINERS && readSession(req) ? { trainers: { on: true, leadAccess: org.leadMode, roles: trainerRolesOf(readSession(req).id) } } : {})
+      ...(TRAINERS && sessionUser ? { trainers: { on: true, leadAccess: org.leadMode, roles: trainerRolesOf(sessionUser.id) } } : {}),
+      // AnFit Gym equipment preset: sent to assigned users (or everyone when policy is "open").
+      ...(gymPreset ? { gym_preset: gymPreset } : {})
     });
   },
 
@@ -3406,6 +3447,7 @@ const routes = {
       return {
         id: u.id, name: u.name, created: u.created || null,
         disabled: !!u.disabled, admin: isAdmin(u), owner: isOwner(u), invitedBy: u.invitedBy || null,
+        gymPreset: !!u.gymPreset,
         workouts: workouts.length,
         ...(view ? { lastWorkout: last ? last.d : null } : {}),
         lastSync: lastSyncOf(u, S),
@@ -3418,7 +3460,23 @@ const routes = {
       };
     });
     if (view) audit(req, 'admin.data-view', { user: admin, msg: 'user list' });
-    json(res, 200, { users, invite_only: INVITE_ONLY, data_view: view, ...(TRAINERS ? { trainers: true } : {}), ...(PASSWORD_LOGIN ? { password_login: true } : {}), now: Date.now() });
+    const gp = gymPresetState();
+    json(res, 200, {
+      users, invite_only: INVITE_ONLY, data_view: view,
+      ...(TRAINERS ? { trainers: true } : {}),
+      ...(PASSWORD_LOGIN ? { password_login: true } : {}),
+      gym_preset: {
+        id: ACTIVE_GYM_PRESET.id,
+        name: ACTIVE_GYM_PRESET.name,
+        policy: gp.policy,
+        locked: gp.locked,
+        envPolicy: gp.envPolicy,
+        envLocked: gp.envLocked,
+        equipmentCount: ACTIVE_GYM_PRESET.equipment.length,
+        machineCount: ACTIVE_GYM_PRESET.machines.length
+      },
+      now: Date.now()
+    });
   },
 
   // Drill-down for one user. Without ADMIN_DATA_VIEW: counts, storage and roles, never a workout
@@ -3435,6 +3493,7 @@ const routes = {
     const base = {
       user: {
         id: u.id, name: u.name, created: u.created || null, disabled: !!u.disabled, admin: isAdmin(u), owner: isOwner(u), invitedBy: u.invitedBy || null,
+        gymPreset: !!u.gymPreset,
         // Only on an instance with password sign-in: whether they have one, and until when an
         // unused reset code is good.
         ...(PASSWORD_LOGIN ? { password: hasPassword(u), email: u.email || null, resetUntil: u.pwReset?.exp > Date.now() ? u.pwReset.exp : null } : {}),
@@ -3559,6 +3618,38 @@ const routes = {
     saveDb();
     audit(req, 'admin.owner.transfer', { user: owner, target: u });
     json(res, 200, { ok: true, id: u.id });
+  },
+
+  'POST /api/admin/user/gym-preset': async (req, res) => {
+    const admin = requireAdmin(req, res); if (!admin) return;
+    const body = await readBody(req);
+    const u = db.users.find(x => x.id === body.id);
+    if (!u) return json(res, 404, { error: 'no such user' });
+    if (typeof body.enabled !== 'boolean') return json(res, 400, { error: 'enabled must be true or false' });
+    if (body.enabled) u.gymPreset = true; else delete u.gymPreset;
+    saveDb();
+    audit(req, 'admin.gym-preset', { user: admin, target: u, msg: body.enabled ? 'enabled' : 'disabled' });
+    json(res, 200, { ok: true, id: u.id, gymPreset: !!u.gymPreset });
+  },
+
+  'POST /api/admin/gym-preset': async (req, res) => {
+    const admin = requireAdmin(req, res); if (!admin) return;
+    const body = await readBody(req);
+    db.gymPreset = db.gymPreset && typeof db.gymPreset === 'object' ? db.gymPreset : { policy: 'assigned', locked: false };
+    if (body.policy !== undefined) {
+      if (body.policy !== 'assigned' && body.policy !== 'open') return json(res, 400, { error: 'policy must be assigned or open' });
+      if (ENV_GYM_POLICY) return json(res, 400, { error: 'GYM_PRESET_POLICY is set in the server environment' });
+      db.gymPreset.policy = body.policy;
+    }
+    if (body.locked !== undefined) {
+      if (typeof body.locked !== 'boolean') return json(res, 400, { error: 'locked must be true or false' });
+      if (ENV_GYM_LOCK !== null) return json(res, 400, { error: 'GYM_PRESET_LOCK is set in the server environment' });
+      db.gymPreset.locked = body.locked;
+    }
+    saveDb();
+    const st = gymPresetState();
+    audit(req, 'admin.gym-preset.policy', { user: admin, msg: `${st.policy}${st.locked ? ', locked' : ''}` });
+    json(res, 200, { ok: true, policy: st.policy, locked: st.locked });
   },
 
   'GET /api/admin/invites': async (req, res) => {

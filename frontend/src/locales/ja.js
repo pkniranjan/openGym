@@ -5995,4 +5995,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "あなたのものです。スマホのアプリで選んでください：設定、表示とホーム、アプリアイコン。",
   "Yours. Settings, Look & Home, App icon.": "あなたのものです。設定、表示とホーム、アプリアイコン。",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGymに妹ができました。食事、サプリ、体重を、openGymと同じく自分のサーバーで。広告なし、誰にも見られません。いまはプライベートベータで、あなたは一足早い参加者です。",
+  "Catalog mode": "Catalog mode",
+  "Global catalog": "Global catalog",
+  "Managed by your gym. Plates, dumbbells and bars stay editable.": "Managed by your gym. Plates, dumbbells and bars stay editable.",
+  "Showing {0} equipment only": "Showing {0} equipment only",
+  "{0} exercises in {1}": "{0} exercises in {1}",
 }

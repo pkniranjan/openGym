@@ -18,7 +18,8 @@ import { ACCENTS, ACCENT_NAMES, todayISO, localTZ, weekStartOf, MONDAY, SUNDAY, 
 import { inventoryFor, ownsPlates } from '../lib/plates.js'
 import { BAR_TYPES, ownBarDefault } from '../lib/bar.js'
 import { dumbbellsOf, ownsNoDumbbells } from '../lib/dumbbells.js'
-import { activeProfile as activeEquipment, benchKindOf, withBench, profileEquipment, ACC_V } from '../lib/equipment.js'
+import { activeProfile as activeEquipment, benchKindOf, withBench, profileEquipment, ACC_V, gymModeInfo } from '../lib/equipment.js'
+import CatalogModeBar from '../components/CatalogModeBar.jsx'
 import { effortOf, warmupEffortOn } from '../lib/history.js'
 import NewExDefaultsSheet, { newExLine } from '../components/NewExDefaultsSheet.jsx'
 import WarmupRampSheet, { rampLine } from '../components/WarmupRampSheet.jsx'
@@ -2010,6 +2011,8 @@ function profileLine(p) {
 
 function EquipmentCard({ S, update }) {
   const toast = useUI(s => s.toast)
+  const config = useStore(s => s.config)
+  const gymMode = gymModeInfo(S, config)
   const profiles = S.equipProfiles || []
   const setBench = kind => update(s => {
     const p = s.equipFilterOn ? (s.equipProfiles || []).find(x => x.id === s.activeEquipId) : null
@@ -2054,6 +2057,9 @@ function EquipmentCard({ S, update }) {
     ? ownBars.map(eq => { const n = t(eq); return n.charAt(0).toLocaleUpperCase() + n.slice(1) + ' ' + fmtPlate(ownBarDefault(S, eq)) + ' ' + unit }).join(' · ')
     : t('Standard bars. Tap if yours are lighter.')
   return <>
+  {gymMode.available && <Section title={t('Catalog mode')}>
+    <div style={{ padding: '10px 14px' }}><CatalogModeBar style={{ margin: 0 }} /></div>
+  </Section>}
   {profiles.length > 0 && <Section title={t('Your gym')} footer={t('Plates, dumbbells, bars and machine stacks are kept per gym. Switch gyms and all of it switches.')}>
     <SelectRow icon="house" iconTint="var(--blue)" title={t('Active gym')} value={gym?.id || ''} onChange={pickGym}
       options={[...(gym ? [] : [{ value: '', label: t('Pick a gym') }]), ...profiles.map(p => ({ value: p.id, label: gymLabel(p) }))]} />
@@ -2074,14 +2080,15 @@ function EquipmentCard({ S, update }) {
         { value: 'flat', label: t('Flat only'), subtitle: t('No incline or decline work in the library or the Coach’s picks.') },
         { value: 'none', label: t('No bench'), subtitle: t('Bench work stays out of the library until you get one.') },
       ]} />
-    {profiles.length > 0 && <Row icon="kettlebell" iconTint="var(--acc)" title={t('Filter by equipment')}>
+    {profiles.length > 0 && !gymMode.locked && <Row icon="kettlebell" iconTint="var(--acc)" title={t('Filter by equipment')}>
       <Switch checked={!!S.equipFilterOn} onChange={v => update(s => { s.equipFilterOn = v })} />
     </Row>}
     {profiles.map(p => (
       <Row key={p.id} icon="house" iconTint="var(--teal)" title={p.name}
-        subtitle={profileLine(p)} accessory="chevron"
-        onClick={() => equipmentProfileSheet(p)}>
-        <button className="iconbtn" aria-label={t('Delete {0}', said(p.name))} onClick={ev => { ev.stopPropagation(); remove(p) }}><Icon name="trash" /></button>
+        subtitle={p.preset ? profileLine(p) + ' · ' + t('Managed by your gym. Plates, dumbbells and bars stay editable.') : profileLine(p)}
+        accessory={p.preset ? undefined : 'chevron'}
+        onClick={() => (p.preset ? pickGym(p.id) : equipmentProfileSheet(p))}>
+        {!p.preset && <button className="iconbtn" aria-label={t('Delete {0}', said(p.name))} onClick={ev => { ev.stopPropagation(); remove(p) }}><Icon name="trash" /></button>}
       </Row>
     ))}
     <Row icon="plus" iconTint="var(--acc)" title={t('Add equipment profile')} accessory="chevron" onClick={() => equipmentProfileSheet(null)} />

@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { searchWithBrands } from '../lib/brand-search.js'
 import { BODYPARTS, allExercises, byEquipment, togglePick } from '../lib/exercises.js'
-import { activeProfile, exAvailable } from '../lib/equipment.js'
+import { activeProfile, exAvailable, gymModeInfo } from '../lib/equipment.js'
+import CatalogModeBar from './CatalogModeBar.jsx'
 import { bestWeightFor } from '../lib/history.js'
 import { fmtNum, exCount, exerciseNameText } from '../lib/format.js'
 import { MUSCLES, MUSCLE_NAME, musclesOf } from '../lib/muscles.js'
@@ -23,6 +24,8 @@ const FAV = '☆'
 // a result into a selection; without it the explorer behaves like the normal Library.
 export default function MuscleExplorer({ onPick, onDetail, onPlan, onBuild, pickIcon = 'plus', initial = null }) {
   const S = useStore(s => s.S)
+  const config = useStore(s => s.config)
+  const gymMode = gymModeInfo(S, config)
   // The filter (#885, #900, lib/muscle-filter.js): muscles and groups, AND by default. A group
   // chip picks the whole group and opens its muscles in the strip below, to pick one instead.
   const [terms, setTerms] = useState(() => (initial ? [initial] : []))
@@ -40,7 +43,7 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, onBuild, pick
   const catalog = useMemo(() => {
     const all = allExercises(S)
     return (profile && !showAll) ? all.filter(e => exAvailable(S, e)) : all
-  }, [S.customEx, S.equipFilterOn, S.activeEquipId, S.equipProfiles, showAll])
+  }, [S.customEx, S.equipFilterOn, S.activeEquipId, S.equipProfiles, S.bench, S.dumbbells, showAll])
   // One pass over the catalogue: asking musclesOf again for each of the muscles (5,632 exercises
   // times every muscle) was a 450 ms freeze when the page opened, 1.8 s on a slow phone (QA 1.4.5).
   const counts = useMemo(() => {
@@ -86,7 +89,8 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, onBuild, pick
   const narrowed = !!(q.trim() || bp || eqOn.length || terms.length > 1)
 
   return <>
-    {profile && <div className="small dim row" style={{ margin: '-4px 2px 10px', gap: 6, alignItems: 'center' }}>
+    {gymMode.available && <CatalogModeBar onModeChange={() => { setShowAll(false); setEq([]); setShown(40) }} />}
+    {!gymMode.available && profile && <div className="small dim row" style={{ margin: '-4px 2px 10px', gap: 6, alignItems: 'center' }}>
       <Icon name="kettlebell" style={{ fontSize: 'var(--fs-footnote)' }} />
       {showAll ? t('Showing all equipment') : t('Showing what you have in "{0}"', profile.name)}
       <button className="chip nocap" style={{ marginInlineStart: 'auto', padding: '3px 10px', fontSize: 'var(--fs-caption)' }} onClick={() => { setShowAll(v => !v); setEq([]); setShown(40) }}>

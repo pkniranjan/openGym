@@ -9,7 +9,7 @@ import { workoutVolume, setsDone } from '../lib/history.js'
 import { pathBefore } from '../lib/nav.js'
 import { confirmSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
-import { Button } from '../components/ui.jsx'
+import { Button, Switch } from '../components/ui.jsx'
 import { dateLocale, useLang } from '../lib/i18n.js'
 import { adminT } from '../lib/admin-i18n.js'
 import AdminCoach from './AdminCoach.jsx'
@@ -136,10 +136,18 @@ function UserDetail({ id, viewerOwner, onChanged, close }) {
       .then(r => { onChanged(); close(); openSheet(done => <RecoveryCodeSheet name={r.name} code={r.code} expires={r.expires} close={done} />, { locked: true }) })
       .catch(e => toast(e.message)),
   })
+  const setGymPreset = enabled => api('/api/admin/user/gym-preset', { method: 'POST', body: JSON.stringify({ id: u.id, enabled }) })
+    .then(() => {
+      toast(enabled ? adminT('{0} can now see AnFit Gym', u.name) : adminT('Removed AnFit Gym from {0}', u.name))
+      if (u.id === me?.id) useStore.getState().refreshConfig()
+      onChanged(); close()
+    })
+    .catch(e => toast(e.message))
   return <>
     <h3 className="capitalize">{u.name}</h3>
     <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0 12px' }}>
       {u.owner ? <span className="adm-pill acc">{adminT('owner')}</span> : u.admin && <span className="adm-pill acc">{adminT('admin')}</span>}
+      {u.gymPreset && <span className="adm-pill acc">{adminT('AnFit Gym')}</span>}
       {u.disabled && <span className="adm-pill bad">{adminT('disabled')}</span>}
       {u.invitedBy && <span className="adm-pill">{adminT('invite')}{' '}{u.invitedBy}</span>}
       {u.password && <span className="adm-pill">{adminT('password')}</span>}
@@ -158,6 +166,10 @@ function UserDetail({ id, viewerOwner, onChanged, close }) {
       {typeof d.bytes === 'number' && <div className="tile"><div className="l">{adminT("On disk")}</div><div className="v" style={{ fontSize: 'var(--fs-subhead)' }}>{fmtBytes(d.bytes)}</div></div>}
     </div>
     {d.roles && <TrainerRoles id={u.id} name={u.name} roles={d.roles} grants={d.grants} onChanged={onChanged} close={close} />}
+    <button className="btn" style={{ margin: '12px 0 4px' }} onClick={() => setGymPreset(!u.gymPreset)}>
+      {u.gymPreset ? adminT('Hide AnFit Gym profile') : adminT('Show AnFit Gym profile')}
+    </button>
+    <div className="adm-hint">{adminT('Controls whether {0} sees the AnFit Gym equipment profile when rollout is restricted to assigned users.', u.name)}</div>
     {viewerOwner && !u.owner && !u.disabled && <>
       <button className="btn" style={{ margin: '12px 0 4px' }}
         onClick={() => u.admin
@@ -418,6 +430,55 @@ function AuditCard({ tick, owner }) {
   </div>
 }
 
+function GymPresetCard({ gymPreset, users, onChanged }) {
+  useLang()
+  const toast = useUI(s => s.toast)
+  const me = useStore(s => s.user)
+  if (!gymPreset) return null
+  const updatePolicy = patch => api('/api/admin/gym-preset', { method: 'POST', body: JSON.stringify(patch) })
+    .then(() => {
+      toast(adminT('Updated {0} rollout', gymPreset.name))
+      useStore.getState().refreshConfig()
+      onChanged()
+    })
+    .catch(e => toast(e.message))
+  const toggleUser = u => api('/api/admin/user/gym-preset', { method: 'POST', body: JSON.stringify({ id: u.id, enabled: !u.gymPreset }) })
+    .then(() => {
+      toast(!u.gymPreset ? adminT('{0} can now see {1}', u.name, gymPreset.name) : adminT('Removed {1} from {0}', u.name, gymPreset.name))
+      if (u.id === me?.id) useStore.getState().refreshConfig()
+      onChanged()
+    })
+    .catch(e => toast(e.message))
+
+  return <div className="card">
+    <div className="row between">
+      <h2 style={{ margin: 0 }}>{gymPreset.name}</h2>
+      <span className="adm-pill acc">{adminT('{0} equipment · {1} machines', gymPreset.equipmentCount, gymPreset.machineCount)}</span>
+    </div>
+    <div className="adm-lead">{adminT('Choose who gets access to the {0} equipment preset, and whether they are locked to it.', gymPreset.name)}</div>
+    <div className="chips" style={{ marginBottom: 10 }}>
+      <button className={'chip' + (gymPreset.policy === 'assigned' ? ' on' : '')} disabled={gymPreset.envPolicy}
+        onClick={() => gymPreset.policy !== 'assigned' && updatePolicy({ policy: 'assigned' })}>{adminT('Assigned users only')}</button>
+      <button className={'chip' + (gymPreset.policy === 'open' ? ' on' : '')} disabled={gymPreset.envPolicy}
+        onClick={() => gymPreset.policy !== 'open' && updatePolicy({ policy: 'open' })}>{adminT('Open to everyone')}</button>
+    </div>
+    <div className="row between" style={{ padding: '6px 0 10px' }}>
+      <div className="grow">
+        <div className="small" style={{ fontWeight: 600 }}>{adminT('Lock to {0}', gymPreset.name)}</div>
+        <div className="dim" style={{ fontSize: 'var(--fs-caption2)' }}>{adminT('Hide the Global catalog switch for users who see {0}.', gymPreset.name)}</div>
+      </div>
+      <Switch checked={!!gymPreset.locked} onChange={v => !gymPreset.envLocked && updatePolicy({ locked: v })} />
+    </div>
+    {gymPreset.policy === 'assigned' && users && <>
+      <div className="adm-group-t">{adminT('Users with {0}', gymPreset.name)}</div>
+      {users.map(u => <div key={u.id} className="row between" style={{ padding: '7px 0', borderBottom: 'var(--hair) solid var(--sep)' }}>
+        <div className="small" style={{ fontWeight: 600 }}>{u.name} {u.admin && <span className="adm-pill">{u.owner ? adminT('owner') : adminT('admin')}</span>}</div>
+        <Switch checked={!!u.gymPreset} onChange={() => toggleUser(u)} />
+      </div>)}
+    </>}
+  </div>
+}
+
 export default function Admin() {
   useLang()
   const nav = useNavigate()
@@ -438,6 +499,7 @@ export default function Admin() {
   const [inviteOnly, setInviteOnly] = useState(false)
   const [dataView, setDataView] = useState(false)
   const [trainersOn, setTrainersOn] = useState(false)
+  const [gymPreset, setGymPreset] = useState(null)
   const [tick, setTick] = useState(0)          // the ↻ button; the activity log listens to it
 
   // A failed load, or an answer without a list, used to leave the page on "Loading…" for good —
@@ -447,7 +509,7 @@ export default function Admin() {
   const loadUsers = () => api('/api/admin/users')
     .then(d => {
       if (!Array.isArray(d?.users)) throw new Error(adminT('The server answered without a list of users.'))
-      setUsers(d.users); setInviteOnly(!!d.invite_only); setDataView(!!d.data_view); setTrainersOn(!!d.trainers); setUsersErr(null)
+      setUsers(d.users); setInviteOnly(!!d.invite_only); setDataView(!!d.data_view); setTrainersOn(!!d.trainers); setGymPreset(d.gym_preset || null); setUsersErr(null)
     })
     .catch(e => setUsersErr(e.message || adminT('Failed to load')))
   const loadInvites = () => api('/api/admin/invites').then(d => setInvites(d.invites)).catch(() => {})
@@ -508,6 +570,8 @@ export default function Admin() {
 
     <InvitesCard invites={invites} reload={loadInvites} inviteOnly={inviteOnly} />
 
+    <GymPresetCard gymPreset={gymPreset} users={users} onChanged={loadUsers} />
+
     {/* Sign-in with an identity provider; nothing without OIDC_ISSUER. */}
     <AdminOidc />
 
@@ -521,7 +585,7 @@ export default function Admin() {
       <div className="adm-lead">{adminT('Everyone with a profile on this instance.')}</div>
       <div className="list">
         {(users || []).map(u => <div key={u.id} className="item" onClick={() => openUser(u.id)} style={u.disabled ? { opacity: .55 } : null}>
-          <div className="grow"><div className="tt">{u.live && <Icon name="dot" style={{ fontSize: 9, color: 'var(--green)', display: 'inline-block', marginInlineEnd: 5 }} />}{u.name} {u.admin && <span className="adm-pill acc" style={{ marginInlineStart: 4 }}>{u.owner ? adminT("owner") : adminT("admin")}</span>}{u.disabled && <span className="adm-pill bad" style={{ marginInlineStart: 4 }}>{adminT("disabled")}</span>}</div>
+          <div className="grow"><div className="tt">{u.live && <Icon name="dot" style={{ fontSize: 9, color: 'var(--green)', display: 'inline-block', marginInlineEnd: 5 }} />}{u.name} {u.admin && <span className="adm-pill acc" style={{ marginInlineStart: 4 }}>{u.owner ? adminT("owner") : adminT("admin")}</span>}{u.gymPreset && gymPreset?.policy !== 'open' && <span className="adm-pill acc" style={{ marginInlineStart: 4 }}>{gymPreset?.name || adminT('AnFit Gym')}</span>}{u.disabled && <span className="adm-pill bad" style={{ marginInlineStart: 4 }}>{adminT("disabled")}</span>}</div>
             <div className="ss">{u.live ? adminT('training now') + (u.live.name ? ' · ' + u.live.name : '') : adminT('{0} workouts', u.workouts) + (u.lastWorkout ? ' · ' + adminT('last') + ' ' + fmtDate(u.lastWorkout) : '') + ' · ' + adminT('last sync') + ' ' + rel(u.lastSync)}</div>
             {u.email && <div className="ss" title={adminT("sign-in e-mail")}>{u.email}</div>}</div>
           {u.hasPush && <Icon name="bell" title={adminT("push notifications on")} style={{ fontSize: 'var(--fs-subhead)', color: 'var(--label-3)' }} />}<Icon name="chevronRight" className="chev" />

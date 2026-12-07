@@ -44,6 +44,20 @@ export function machineAllows(machines, id) {
   return !mk || machines.includes(mk);
 }
 
+export function gymExcludedIds(S) {
+  if (!S?.equipFilterOn || !Array.isArray(S.equipProfiles)) return null;
+  const prof = S.equipProfiles.find(p => p && p.id === S.activeEquipId);
+  const ids = Array.isArray(prof?.excludeIds) ? prof.excludeIds.filter(id => typeof id === 'string' && id && id.length <= 32).slice(0, 256) : [];
+  return ids.length ? new Set(ids) : null;
+}
+
+export function gymExcludedCategories(S) {
+  if (!S?.equipFilterOn || !Array.isArray(S.equipProfiles)) return null;
+  const prof = S.equipProfiles.find(p => p && p.id === S.activeEquipId);
+  const cats = Array.isArray(prof?.excludeCategories) ? prof.excludeCategories.filter(c => typeof c === 'string' && c && c.length <= 32).slice(0, 32) : [];
+  return cats.length ? new Set(cats) : null;
+}
+
 /* "I own no dumbbells", the app's switch under Settings → Equipment → Dumbbells (frontend
    lib/dumbbells.js ownsNoDumbbells): kept in the synced dumbbell map under `none`. It holds
    whatever the Coach's own equipment answer says, the switch being the more direct statement. */
@@ -211,9 +225,11 @@ export function librarySlice(S, equipment, { keep = [], max = MAX_LIBRARY, focus
   // slightly larger payload.
   const noDumbbells = ownsNoDumbbells(S);
   const machines = gymMachines(S);
+  const excluded = gymExcludedIds(S);
+  const excludedCats = gymExcludedCategories(S);
   const bench = benchKind(S);
   const filtered = (wanted.length ? LIBRARY.filter(e => equipmentAllows(wanted, e.id)) : LIBRARY)
-    .filter(e => (!noDumbbells || !isDumbbellLift(e.id)) && machineAllows(machines, e.id) && benchAllows(bench, e.id));
+    .filter(e => (!noDumbbells || !isDumbbellLift(e.id)) && machineAllows(machines, e.id) && benchAllows(bench, e.id) && (!excluded || !excluded.has(e.id)) && (!excludedCats || !excludedCats.has(e.cat)));
   const equipped = filtered.length ? filtered : LIBRARY;
   // Same reasoning as the equipment fallback: a filter that removed everything is not a filter
   // worth honouring. Someone whose only kit reaches nothing but stretches gets the stretches.
@@ -271,8 +287,10 @@ export function swapSlice(S, equipment, exId, { keep = [], max = 36 } = {}) {
   const wanted = (equipment || []).map(x => String(x).toLowerCase());
   const noDumbbells = ownsNoDumbbells(S);
   const machines = gymMachines(S);
+  const excluded = gymExcludedIds(S);
+  const excludedCats = gymExcludedCategories(S);
   const bench = benchKind(S);
-  const fits = e => equipmentAllows(wanted, e.id) && !(noDumbbells && isDumbbellLift(e.id)) && machineAllows(machines, e.id) && benchAllows(bench, e.id) && !isStretch(e) && e.id !== exId;
+  const fits = e => equipmentAllows(wanted, e.id) && !(noDumbbells && isDumbbellLift(e.id)) && machineAllows(machines, e.id) && benchAllows(bench, e.id) && (!excluded || !excluded.has(e.id)) && (!excludedCats || !excludedCats.has(e.cat)) && !isStretch(e) && e.id !== exId;
   const out = [];
   const taken = new Set();
   const add = e => { if (e && !taken.has(e.id) && out.length < max) { taken.add(e.id); out.push(e); } };
