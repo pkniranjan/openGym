@@ -34,11 +34,11 @@ export const ANFIT_GYM_PRESET = Object.freeze({
     'smith machine',
     'assisted',
   ]),
-  // Specific machine kinds verified from the photos:
+  // Specific machine kinds verified from the photos and gym confirmation:
   //   IMG_9123 shoulder-press, IMG_9122/9085 lat-pulldown, IMG_9120 pec-deck,
   //   IMG_9113/9121 chest-press, IMG_9118/9105 seated-row, IMG_9112/9119 leg-press,
   //   IMG_9116 triceps-machine, IMG_9111 back-extension (GHD), IMG_9099 assisted-pullup,
-  //   IMG_9106 smith, IMG_9101/9102 cardio (treadmills).
+  //   IMG_9106 smith, IMG_9101/9102 cardio (treadmills), plus leg-extension & leg-curl.
   machines: Object.freeze([
     'shoulder-press',
     'lat-pulldown',
@@ -46,6 +46,8 @@ export const ANFIT_GYM_PRESET = Object.freeze({
     'chest-press',
     'seated-row',
     'leg-press',
+    'leg-extension',
+    'leg-curl',
     'triceps-machine',
     'back-extension',
     'assisted-pullup',

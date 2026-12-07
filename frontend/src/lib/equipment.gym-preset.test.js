@@ -27,6 +27,8 @@ describe('AnFit Gym preset & mode switching', () => {
     expect(exAvailable(S, EXIDX['0652'])).toBe(true) // pull-up
     expect(exAvailable(S, EXIDX['5107'])).toBe(true) // captains chair leg raise
     expect(exAvailable(S, EXIDX['5972'])).toBe(true) // ladder drill (agility ladder)
+    expect(exAvailable(S, EXIDX['0585'])).toBe(true) // lever leg extension
+    expect(exAvailable(S, EXIDX['0586'])).toBe(true) // lever lying leg curl
 
     const tricepsMachine = EXDB.find(e => e.mk === 'triceps-machine')
     const ezCurl = EXDB.find(e => e.eq === 'ez barbell' && e.cat === 'strength')
@@ -44,8 +46,6 @@ describe('AnFit Gym preset & mode switching', () => {
     }
 
     // Excluded machines & non-AnFit instruments:
-    expect(exAvailable(S, EXDB.find(e => e.mk === 'leg-extension'))).toBe(false)
-    expect(exAvailable(S, EXDB.find(e => e.mk === 'leg-curl'))).toBe(false)
     expect(exAvailable(S, EXDB.find(e => e.mk === 'hack-squat'))).toBe(false)
     expect(exAvailable(S, EXDB.find(e => e.eq === 'band'))).toBe(false)
     expect(exAvailable(S, EXIDX['1161'])).toBe(false) // rowing machine
@@ -55,7 +55,7 @@ describe('AnFit Gym preset & mode switching', () => {
     // Switching back to Global catalog restores yoga/stretching & other machines:
     switchCatalogMode(S, ANFIT_GYM_PRESET, 'global')
     expect(exAvailable(S, EXDB.find(e => e.cat === 'yoga'))).toBe(true)
-    expect(exAvailable(S, EXDB.find(e => e.mk === 'leg-extension'))).toBe(true)
+    expect(exAvailable(S, EXDB.find(e => e.mk === 'hack-squat'))).toBe(true)
   })
 
   test('preserves user inventories on preset updates and supports lock', () => {

@@ -71,7 +71,9 @@ test('AnFit Gym preset: assigned rollout, admin assignment, open policy, and loc
   assert.equal(memberCfg1.body.gym_preset.name, 'AnFit Gym');
   assert.equal(memberCfg1.body.gym_preset.locked, false);
   assert.ok(memberCfg1.body.gym_preset.machines.includes('triceps-machine'));
-  assert.ok(!memberCfg1.body.gym_preset.machines.includes('leg-extension'));
+  assert.ok(memberCfg1.body.gym_preset.machines.includes('leg-extension'));
+  assert.ok(memberCfg1.body.gym_preset.machines.includes('leg-curl'));
+  assert.ok(!memberCfg1.body.gym_preset.machines.includes('hack-squat'));
 
   // Admin itself was not assigned yet, so admin still sees undefined until assigned or policy opens.
   const adminCfg0 = await req('/api/config', { uid: 'u_admin' });
